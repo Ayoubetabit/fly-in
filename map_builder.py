@@ -8,22 +8,20 @@ class Map:
         self.connections: list[Connection] = []
         self.graph = {}
 
-    def add_zone(self, zones: Zone) -> None:
+    def build(self, zones: list[Zone], connections: list[Connection]):
         self.zones = zones
-
-    def add_connection(self, connections: Connection) -> None:
         self.connections = connections
-    
-    def _build_graph(self) -> None:
+        self._build_graph()
+
+    def _build_graph(self):
+        self.graph.clear()
+
         for zone in self.zones:
             self.graph[zone.name] = []
+
         for connection in self.connections:
             zone1 = connection.zone_a
             zone2 = connection.zone_b
+
             self.graph[zone1].append(connection)
             self.graph[zone2].append(connection)
-
-    def map_builder(self, zones: list[Zone], connections: list[Connection]):
-            self.add_zone(zones)
-            self.add_connection(connections)
-            self._build_graph()

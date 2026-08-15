@@ -2,6 +2,7 @@ from typing import Any
 
 class Zone:
     def __init__(self, data_zone: dict[str: Any]):
+        self.prefix = data_zone["prefix"]
         self.name = data_zone["name"]
         self.color = data_zone.get("color", None)
         self.max_drones = data_zone.get("max_drones", 1)
