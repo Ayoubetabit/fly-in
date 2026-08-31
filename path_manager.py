@@ -1,0 +1,94 @@
+from math import inf
+from heapq import heappush, heappop
+from connection import Connection
+from zone_factory import Zone
+
+
+class Dijkstra:
+    def __init__(self, graph, zones: dict[str, Zone], connections):
+        self.zones: dict[str, Zone] = zones
+        self.connections: Connection = connections
+        self.graph = graph
+
+    def get_shortest_path(self, start, end, banned_zones):
+        distances = {zone : inf for zone in self.zones.keys()}
+        previous = {zone : None for zone in self.zones.keys()}
+        heap = []
+        if start.prefix == "start_hub":
+            distances[start.name] = 0
+            heappush(heap, (0, start.name))
+        else:
+            distances[start.name] = start.get_cost()
+            heappush(heap, (start.get_cost(), start.name))
+        if start.name in banned_zones:
+            return None 
+        while (heap):
+            current_cost, current = heappop(heap)
+            if current_cost > distances[current]:
+                continue
+            if current == end.name:
+                break
+            for zone in self.graph[current]:
+                if zone.zone_a == current:
+                    detected_zone = zone.zone_b
+                if zone.zone_b == current:
+                    detected_zone = zone.zone_a
+                if detected_zone in banned_zones:
+                    continue
+                new_cost = self.zones[detected_zone].get_cost() + current_cost
+                if not self.zones[detected_zone].is_blocked() and\
+                            new_cost < distances[detected_zone]:
+                    distances[detected_zone] = new_cost
+                    previous[detected_zone] = current
+                    heappush(heap, (new_cost, detected_zone))
+        path = []
+        current = end.name
+
+        while current is not None:
+            path.append((current, distances[current]))
+            current = previous[current]
+        path.reverse()
+        if path[0][0] != start.name:
+            return None
+
+        return path
+
+class PathsProvider():
+    def __init__(self, graph, zones: dict[str, Zone], connections):
+        self.zones: dict[str, Zone] = zones
+        self.connections: Connection = connections
+        self.graph = graph
+
+    def get_shortest_paths(self, start, end):
+        paths = []
+        dijkstra = Dijkstra(self.graph, self.zones, self.connections)
+        first_path = dijkstra.get_shortest_path(start, end, [])
+        paths.append([first_path, first_path[-1][1]])
+        for i, node in enumerate(first_path):
+            zone, cost = node
+            if zone == end.name:
+                break
+            neighbors = self.graph[zone].copy()
+            banned_zone = first_path[i + 1][0]
+            banned_connection = [con for con in neighbors if con.zone_a == banned_zone or con.zone_b == banned_zone][0]
+            neighbors.remove(banned_connection)
+            if len(neighbors) == 0:
+                continue
+            for con in neighbors:
+                if con.zone_a == zone:
+                    detected_zone = con.zone_b
+                if con.zone_b == zone:
+                    detected_zone = con.zone_a
+                banned_zones = [z[0] for z in first_path[:i + 1]]
+                if banned_zone != end.name:
+                    banned_zones.append(banned_zone)
+
+                path_chunk = dijkstra.get_shortest_path(self.zones[detected_zone], end, banned_zones)
+                if path_chunk:
+                    global_cost = first_path[:i + 1][-1][1] + path_chunk[-1][1]
+                    new_path = first_path[:i + 1] + path_chunk
+                    paths.append([new_path, global_cost])
+        paths.sort(key=lambda x: x[1])
+        return (paths)
+
+    

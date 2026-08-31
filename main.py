@@ -4,20 +4,33 @@ from simulation import Simulation
 
 
 def main():
-    config_path = "maps/easy/01_linear_path.txt"
+    #Challenger
+    config_path = "maps/challenger/01_the_impossible_dream.txt"
 
+    #Custom
+    # config_path = "maps/custom/custom_map_1.txt"
+    # config_path = "maps/custom/custom_map_2.txt"
+
+    #Easy
+    # config_path = "maps/easy/01_linear_path.txt"
+    # config_path = "maps/easy/02_simple_fork.txt"
+    # config_path = "maps/easy/03_basic_capacity.txt"
+
+    #Medium
+    # config_path = "maps/medium/01_dead_end_trap.txt"
+    # config_path = "maps/medium/02_circular_loop.txt"
+    # config_path = "maps/medium/03_priority_puzzle.txt"
+
+    #Hard
+    # config_path = "maps/hard/01_maze_nightmare.txt"
+    # config_path = "maps/hard/02_capacity_hell.txt"
+    # config_path = "maps/hard/03_ultimate_challenge.txt"
 
     try:
         pars_data = Parser(config_path=config_path)
         sim = Simulation(pars_data.get_data())
-        # print("connection \n -------------------\n", sim.get_map("connection"))
-        # print("\n\nzones \n -------------------\n", sim.get_map("zones"))
-        print("\n\ngraph \n -------------------\n")
-        for k, v in  sim.get_map("graph").items():
-            print(k, end = "->" )
-            for e in v:
-                print (e.__dict__)
-            print("------------------------")
+
+        sim.run()
 
     except ValueError as e:
         print(e)

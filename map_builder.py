@@ -8,10 +8,11 @@ class Map:
         self.connections: list[Connection] = []
         self.graph = {}
 
-    def build(self, zones: list[Zone], connections: list[Connection]):
-        self.zones = zones
+    def build(self, zones: dict[str, Zone], connections: list[Connection]):
+        self.zones = zones.values()
         self.connections = connections
         self._build_graph()
+        
 
     def _build_graph(self):
         self.graph.clear()

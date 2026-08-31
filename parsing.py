@@ -2,7 +2,7 @@
 class Parser:
 
     PREFIXES: set[str] = {"start_hub", "end_hub", "hub", "connection"}
-    VALID_ZONE_TYPES: set[str] = {"restricted", "priority", "normal"}
+    VALID_ZONE_TYPES: set[str] = {"restricted", "priority", "normal", "blocked"}
     ZONE_META_KEYS: set[str] = {"zone", "color", "max_drones"}
     CONNECTION_META_KEYS = {"max_link_capacity"}
 
