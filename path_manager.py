@@ -63,6 +63,8 @@ class PathsProvider():
         paths = []
         dijkstra = Dijkstra(self.graph, self.zones, self.connections)
         first_path = dijkstra.get_shortest_path(start, end, [])
+        if not first_path:
+            return paths
         paths.append([first_path, first_path[-1][1]])
         for i, node in enumerate(first_path):
             zone, cost = node

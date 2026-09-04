@@ -2,6 +2,17 @@ from zone_factory import Zone
 from time import sleep
 
 class Drone:
+    COLORS = {
+                "black": "\033[30m",
+                "red": "\033[31m",
+                "green": "\033[32m",
+                "yellow": "\033[33m",
+                "blue": "\033[34m",
+                "magenta": "\033[35m",
+                "cyan": "\033[36m",
+                "white": "\033[37m",
+            }
+    RESET = "\033[0m"
     def __init__(self, drone_id: int, zones: list[Zone], graph)->None:
         self.zones = zones
         self.graph = graph
@@ -12,6 +23,10 @@ class Drone:
         self.restricted_link = None
         self.visited = [zone.name for zone in zones.values()  if zone.prefix == "start_hub"][0]
         self.finished = False
+
+    def colorize(self, color: str, text: str) -> str:
+        return f"{self.COLORS.get(color, '')}{text}{self.RESET}"
+
 
     def get_next_zone(self):
         next_zone = ""
@@ -60,7 +75,7 @@ class Drone:
             next_element = self.get_next_zone()
             if next_element:
                 detected_zone, connection = next_element
-                # print("->", connection.capacity)
+                # print("->", connection.capacity) 
                 if self.zones[detected_zone[0]].zone == "restricted" and\
                     self.zones[detected_zone[0]].capacity < self.zones[detected_zone[0]].max_drones:
                     if self.current_link:
