@@ -47,9 +47,18 @@ class Drone:
 
     def chose_path(self, paths):
         paths.sort(key=lambda p: p[1])
+        if not paths:
+            return paths
+        first_cost = paths[0][1]
+        end = 0
+        while end < len(paths) and paths[end][1] == first_cost:
+            end += 1
+        paths[:end] = sorted(
+            paths[:end],
+            key=lambda p: sum(self.zones[zone[0]].zone == "priority" for zone in p[0])
+        )
         self.chosen_path = paths[0]
-        print("drone-", self.id," ->", paths[0])
-        paths[0][1] += 1
+        paths[0][1] = paths[0][1] + 1
         return paths
 
     def move(self):

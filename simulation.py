@@ -3,8 +3,8 @@ from connection import Connection
 from map_builder import Map
 from drone import Drone
 from path_manager import PathsProvider
-from time import sleep
-from engine import Engine
+# from time import sleep
+# from engine import Engine
 
 class Simulation:
     def __init__(self, data):
@@ -48,10 +48,10 @@ class Simulation:
         start = [zone for zone in self.zones.values() if zone.prefix == "start_hub"][0]
         end = [zone for zone in self.zones.values() if zone.prefix == "end_hub"][0]
         paths = self.path_finder.get_shortest_paths(start, end)
-        paths = paths
+        paths = paths[:2]
         if len(paths) == 0:
             raise ValueError("unavailable paths")
-        engine = Engine(self.drones, paths)
+        # engine = Engine(self.drones, paths)
         for d in self.drones:
             paths = d.chose_path(paths)
 

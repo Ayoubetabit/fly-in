@@ -22,7 +22,7 @@ class Zone:
         if self.zone == "normal":
             return (1)
         if self.zone == "priority":
-            return (0.9)
+            return (1)
         if self.zone == "restricted":
             return (2)
 
