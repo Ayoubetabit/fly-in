@@ -1,21 +1,25 @@
+from typing import Any, TextIO
+
 
 class Parser:
 
     PREFIXES: set[str] = {"start_hub", "end_hub", "hub", "connection"}
-    VALID_ZONE_TYPES: set[str] = {"restricted", "priority", "normal", "blocked"}
+    VALID_ZONE_TYPES: set[str] = {
+        "restricted", "priority", "normal", "blocked",
+    }
     ZONE_META_KEYS: set[str] = {"zone", "color", "max_drones"}
-    CONNECTION_META_KEYS = {"max_link_capacity"}
+    CONNECTION_META_KEYS: set[str] = {"max_link_capacity"}
 
-    def __init__(self, config_path: str):
+    def __init__(self, config_path: str) -> None:
         self.config_path: str = config_path
-        self.data:dict = {
+        self.data: dict[str, Any] = {
             "zones": [],
             "connections": [],
         }
         with open(self.config_path) as f:
             self.read_config(f)
-    
-    def read_config(self, file: int):
+
+    def read_config(self, file: TextIO) -> None:
         valid_line_count = 0
         for idx, line in enumerate(file):
             line = line.strip()
@@ -24,23 +28,38 @@ class Parser:
             valid_line_count += 1
             self.is_valid_line(line, idx, valid_line_count)
             self.read_line(line, valid_line_count, idx)
-        # print(self.data)
 
-    def is_valid_line(self, line: str, idx: int, valid_line_count: int):
+    def is_valid_line(
+            self,
+            line: str,
+            idx: int,
+            valid_line_count: int,
+            ) -> None:
         splited: list[str] = line.split(":", 1)
         if len(splited) < 2:
             raise ValueError(f"line {idx}: has invalid line format")
 
         if valid_line_count == 1:
             if splited[0].strip().lower() != "nb_drones":
-                raise ValueError(f"line {idx}: first line must contain nbr of drones")
+                raise ValueError(
+                    f"line {idx}: first line must contain nbr of drones"
+                )
             if not splited[1].strip().isdigit():
-                raise ValueError(f"line {idx}: first line must contain nbr of drones")
+                raise ValueError(
+                    f"line {idx}: first line must contain nbr of drones"
+                )
         else:
             if splited[0].strip().lower() not in self.PREFIXES:
-                raise ValueError(f"line {idx}: dosent contain any allowed prefix")
+                raise ValueError(
+                    f"line {idx}: dosent contain any allowed prefix"
+                )
 
-    def validate_meta_data(self, meta_str: str, idx: int, type: str) -> dict[str, str]:
+    def validate_meta_data(
+            self,
+            meta_str: str | None,
+            idx: int,
+            type: str,
+            ) -> dict[str, str]:
         if meta_str is None:
             return {}
 
@@ -49,7 +68,9 @@ class Parser:
             return {}
 
         if not (meta_str.startswith("[") and meta_str.endswith("]")):
-            raise ValueError(f"line {idx}: metadata must be wrapped in [ ]")
+            raise ValueError(
+                f"line {idx}: metadata must be wrapped in [ ]"
+            )
 
         if meta_str.count("[") != 1 or meta_str.count("]") != 1:
             raise ValueError(f"line {idx}: only one metadata block is allowed")
@@ -61,31 +82,43 @@ class Parser:
         meta: dict[str, str] = {}
         for part in inner.split():
             if part.count("=") != 1:
-                raise ValueError(f"line {idx}: invalid metadata attribute '{part}'")
+                raise ValueError(
+                    f"line {idx}: invalid metadata attribute '{part}'"
+                )
 
             key, value = part.split("=")
             key, value = key.strip(), value.strip()
 
             if not key or not value:
-                raise ValueError(f"line {idx}: invalid metadata attribute '{part}'")
+                raise ValueError(
+                    f"line {idx}: invalid metadata attribute '{part}'"
+                )
             if type == "zone" and key not in self.ZONE_META_KEYS:
-                raise ValueError(f"line {idx}: unknown zone metadata attribute '{key}'")
+                raise ValueError(
+                    f"line {idx}: unknown zone metadata attribute '{key}'"
+                )
             if type == "connection" and key not in self.CONNECTION_META_KEYS:
-                raise ValueError(f"line {idx}: unknown connection metadata attribute '{key}'")
-            
+                raise ValueError(
+                    f"line {idx}: unknown connection metadata "
+                    f"attribute '{key}'"
+                )
+
             if key in meta:
-                raise ValueError(f"line {idx}: duplicate metadata attribute '{key}'")
+                raise ValueError(
+                    f"line {idx}: duplicate metadata attribute '{key}'"
+                )
 
             meta[key] = value
         return meta
-        
 
-    def validate_zone(self, line: str, idx: int) -> dict:
+    def validate_zone(self, line: str, idx: int) -> dict[str, Any]:
         prefix, _, rest = line.partition(":")
         prefix = prefix.strip()
         existing_names = [el["name"] for el in self.data["zones"]]
         if prefix not in ("start_hub", "end_hub", "hub"):
-            raise ValueError(f"line {idx}: invalid zone prefix '{prefix}'")
+            raise ValueError(
+                f"line {idx}: invalid zone prefix '{prefix}'"
+            )
 
         rest = rest.strip()
 
@@ -104,7 +137,9 @@ class Parser:
         name, x_raw, y_raw = tokens
 
         if "-" in name or " " in name:
-            raise ValueError(f"line {idx}: zone name cannot contain dashes or spaces")
+            raise ValueError(
+                f"line {idx}: zone name cannot contain dashes or spaces"
+            )
 
         if name in existing_names:
             raise ValueError(f"line {idx}: duplicate zone name '{name}'")
@@ -121,8 +156,12 @@ class Parser:
             raise ValueError(f"line {idx}: invalid zone type '{zone_type}'")
 
         max_drones_raw = meta.get("max_drones")
-        if max_drones_raw is not None and (not max_drones_raw.isdigit() or int(max_drones_raw) <= 0):
-            raise ValueError(f"line {idx}: max_drones must be a positive integer")
+        if max_drones_raw is not None and (
+            not max_drones_raw.isdigit() or int(max_drones_raw) <= 0
+        ):
+            raise ValueError(
+                f"line {idx}: max_drones must be a positive integer"
+            )
 
         return {
             "prefix": prefix,
@@ -138,11 +177,13 @@ class Parser:
             self,
             line: str,
             idx: int,
-            ) -> dict:
+            ) -> dict[str, Any]:
         prefix, _, rest = line.partition(":")
         prefix = prefix.strip()
         if prefix != "connection":
-            raise ValueError(f"line {idx}: invalid connection prefix '{prefix}'")
+            raise ValueError(
+                f"line {idx}: invalid connection prefix '{prefix}'"
+            )
 
         rest = rest.strip()
         existing_names = [el["name"] for el in self.data["zones"]]
@@ -153,26 +194,37 @@ class Parser:
             rest = rest[:bracket_pos].strip()
 
         if "-" not in rest:
-            raise ValueError(f"line {idx}: invalid connection format, expected 'a-b'")
+            raise ValueError(
+                f"line {idx}: invalid connection format, expected 'a-b'"
+            )
 
         a, _, b = rest.partition("-")
         a, b = a.strip(), b.strip()
 
         if not a or not b:
-            raise ValueError(f"line {idx}: invalid connection format, expected 'a-b'")
+            raise ValueError(
+                f"line {idx}: invalid connection format, expected 'a-b'"
+            )
         if a == b:
             raise ValueError(f"line {idx}: a zone cannot connect to itself")
         if a not in existing_names:
-            raise ValueError(f"line {idx}: connection references undefined zone '{a}'")
+            raise ValueError(
+                f"line {idx}: connection references undefined zone '{a}'"
+            )
         if b not in existing_names:
-            raise ValueError(f"line {idx}: connection references undefined zone '{b}'")
-
+            raise ValueError(
+                f"line {idx}: connection references undefined zone '{b}'"
+            )
 
         meta = self.validate_meta_data(meta_str, idx, "connection")
 
         capacity_raw = meta.get("max_link_capacity")
-        if capacity_raw is not None and (not capacity_raw.isdigit() or int(capacity_raw) <= 0):
-            raise ValueError(f"line {idx}: max_link_capacity must be a positive integer")
+        if capacity_raw is not None and (
+            not capacity_raw.isdigit() or int(capacity_raw) <= 0
+        ):
+            raise ValueError(
+                f"line {idx}: max_link_capacity must be a positive integer"
+            )
 
         return {
             "zone_a": a,
@@ -180,7 +232,12 @@ class Parser:
             "max_link_capacity": int(capacity_raw) if capacity_raw else 1,
         }
 
-    def read_line(self, line: str, valid_line_count: int, idx: int):
+    def read_line(
+            self,
+            line: str,
+            valid_line_count: int,
+            idx: int,
+            ) -> None:
         splited: list[str] = line.split(":", 1)
         self.prefixe = splited[0].strip().lower()
         if valid_line_count == 1:
@@ -188,10 +245,13 @@ class Parser:
             return
         else:
             if splited[0].strip().lower() in ["hub", "start_hub", "end_hub"]:
-                self.data["zones"].append(self.validate_zone(line.strip().lower(), idx))
+                self.data["zones"].append(
+                    self.validate_zone(line.strip().lower(), idx)
+                )
             elif splited[0].strip().lower() == "connection":
-                self.data["connections"].append(self.validate_connection(line.strip().lower(), idx))
-    
-    def get_data(self) -> dict:
-        return self.data
+                self.data["connections"].append(
+                    self.validate_connection(line.strip().lower(), idx)
+                )
 
+    def get_data(self) -> dict[str, Any]:
+        return self.data

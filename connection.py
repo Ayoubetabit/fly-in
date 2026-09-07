@@ -1,7 +1,16 @@
-# from math import inf
-
-
 class Connection():
+    """
+    Represents a connection between two zones in the map.
+
+    Connections define the possible movements between zones and
+    can have restrictions such as maximum drone capacity.
+
+    Attributes:
+        zone_a (str): Name of the first connected zone.
+        zone_b (str): Name of the second connected zone.
+        max_capacity (int): Maximum number of drones that can use
+            this connection simultaneously.
+    """
     def __init__(self, connection_data: dict):
         self.zone_a: str = connection_data["zone_a"]
         self.zone_b: str = connection_data["zone_b"]

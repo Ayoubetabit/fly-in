@@ -1,16 +1,16 @@
 # Easy Level 1: Simple linear path
 nb_drones: 2
 
-start_hub: start 0 0 [   max_drones=5     color=ed    ]
+start_hub: start 0 0 [   max_drones=5   color=yellow  color=ed  ]
 hub: A 1 0 [color=blue]
-hub: B 2 0 [color=blue zone=restricted]
+hub: B 1 0 [color=blue zone=restricted]
 hub: C 1 0 [color=blue]
 hub: D 2 0 [color=blue]
-hub: X 2 0 [color=blue max_drones=5 ]
+hub: X 2 0 [color=blue zone=restricted ]
 end_hub: goal 3 0 [color=red]
 
 connection: start-A [max_link_capacity=1]
-connection: start-C [max_link_capacity=1]
+connection: start-C [max_link_capacity=1 ]
 connection: X-C
 connection: X-A
 

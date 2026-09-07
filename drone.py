@@ -2,17 +2,19 @@ from zone_factory import Zone
 from time import sleep
 
 class Drone:
-    COLORS = {
-                "black": "\033[30m",
-                "red": "\033[31m",
-                "green": "\033[32m",
-                "yellow": "\033[33m",
-                "blue": "\033[34m",
-                "magenta": "\033[35m",
-                "cyan": "\033[36m",
-                "white": "\033[37m",
-            }
-    RESET = "\033[0m"
+    """
+    Represents a drone moving through the map.
+
+    A drone follows a calculated path from the start zone to the
+    destination zone. The drone keeps track of its current position,
+    movement state, and the path assigned to it during the simulation.
+
+    Attributes:
+        id (int): Unique identifier of the drone.
+        current_zone (str): Current zone occupied by the drone.
+        path (list[str]): Ordered list of zones the drone must follow.
+        finished (bool): Indicates whether the drone reached the goal.
+    """
     def __init__(self, drone_id: int, zones: list[Zone], graph)->None:
         self.zones = zones
         self.graph = graph
@@ -23,9 +25,6 @@ class Drone:
         self.restricted_link = None
         self.visited = [zone.name for zone in zones.values()  if zone.prefix == "start_hub"][0]
         self.finished = False
-
-    def colorize(self, color: str, text: str) -> str:
-        return f"{self.COLORS.get(color, '')}{text}{self.RESET}"
 
 
     def get_next_zone(self):
@@ -62,57 +61,47 @@ class Drone:
         return paths
 
     def move(self):
-        # sleep(0.2)
         if self.restricted_link:
             if self.restricted_link.zone_a == self.current_zone:
                 detected_zone = self.restricted_link.zone_b
             elif self.restricted_link.zone_b == self.current_zone:
                 detected_zone = self.restricted_link.zone_a
-            if self.zones[detected_zone].capacity < self.zones[detected_zone].max_drones:
-                # print(self.id, "}>", self.restricted_link.capacity)
-                self.restricted_link.capacity -= 1
-                self.restricted_link = None
-                self.zones[detected_zone].capacity += 1
-                self.current_zone = detected_zone
-                if self.zones[detected_zone].prefix == "end_hub":
-                    self.finished = True
-                print(f"D{self.id}-{detected_zone}", end=" ")
-                return (1)
-            print(f"D{self.id}-{self.current_zone}-{detected_zone}", end=" ")
-            return (0)
+            self.restricted_link.capacity -= 1
+            self.restricted_link = None
+            self.current_zone = detected_zone
+            if self.zones[detected_zone].prefix == "end_hub":
+                self.finished = True
+            print(f"D{self.id}-{self.zones[detected_zone].colorized_name}", end=" ")
+            return (1)
+
         else:
             next_element = self.get_next_zone()
+            if self.current_link:
+                self.current_link.capacity -= 1
+                self.current_link = None
             if next_element:
                 detected_zone, connection = next_element
-                # print("->", connection.capacity) 
                 if self.zones[detected_zone[0]].zone == "restricted" and\
                     self.zones[detected_zone[0]].capacity < self.zones[detected_zone[0]].max_drones:
-                    if self.current_link:
-                        self.current_link.capacity -= 1
-                        self.current_link = 0
                     if connection.capacity >= connection.max_capacity:
-                        # print(f"D{self.id}-{self.current_zone}", end=" ")
                         return (0)
                     connection.capacity += 1
                     self.restricted_link = connection
                     self.zones[self.current_zone].capacity -= 1
-                    print(f"D{self.id}-{self.current_zone}-{detected_zone[0]}", end=" ")
+                    self.zones[detected_zone[0]].capacity += 1
+                    print(f"D{self.id}-{self.zones[self.current_zone].colorized_name}-{self.zones[detected_zone[0]].colorized_name}", end=" ")
                     return (0)
 
                 if self.zones[detected_zone[0]].capacity < self.zones[detected_zone[0]].max_drones \
                     and connection.capacity < connection.max_capacity:
                     self.zones[self.current_zone].capacity -= 1
                     self.zones[detected_zone[0]].capacity += 1
-                    if self.current_link:
-                        self.current_link.capacity -= 1
                     connection.capacity += 1
                     self.current_link = connection
-                    print(f"D{self.id}-{detected_zone[0]}", end=" ")
+                    print(f"D{self.id}-{self.zones[detected_zone[0]].colorized_name}", end=" ")
+            
                     self.current_zone = detected_zone[0]
                     if self.zones[detected_zone[0]].prefix == "end_hub":
-                        self.current_link.capacity -= 1
                         self.finished = True
                     return (1)
-        # if not (self.finished or self.zones[self.current_zone].prefix == "start_hub"):
-            # print(f"D{self.id}-{self.current_zone}", end=" ")
         return (0)
