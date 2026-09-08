@@ -2,6 +2,27 @@ from typing import Any, TextIO
 
 
 class Parser:
+    """
+    Parses and validates the drone simulation configuration file.
+
+    The parser recognizes the supported zone and connection prefixes,
+    validates zone types and metadata, and stores the parsed
+    configuration in a structured dictionary used by the simulation.
+
+    Attributes:
+        config_path (str): Path to the configuration file.
+        data (dict[str, Any]): Parsed configuration data.
+        zones_data (tuple[list[str], list[tuple[str, str]]]): Running
+            record of already-declared zone names and coordinates,
+            used to detect duplicates while parsing.
+
+    Class Attributes:
+        PREFIXES (set[str]): Valid configuration element prefixes.
+        VALID_ZONE_TYPES (set[str]): Supported zone types.
+        ZONE_META_KEYS (set[str]): Valid metadata keys for zones.
+        CONNECTION_META_KEYS (set[str]): Valid metadata keys for
+            connections.
+    """
 
     PREFIXES: set[str] = {"start_hub", "end_hub", "hub", "connection"}
     VALID_ZONE_TYPES: set[str] = {
@@ -11,17 +32,35 @@ class Parser:
     CONNECTION_META_KEYS: set[str] = {"max_link_capacity"}
 
     def __init__(self, config_path: str) -> None:
+        """
+        Initialize the parser and immediately parse the config file.
+
+        Args:
+            config_path (str): Path to the configuration file to
+                read and validate.
+        """
         self.config_path: str = config_path
         self.data: dict[str, Any] = {
             "zones": [],
             "connections": [],
         }
+        self.zones_data: tuple[list[Any], list[Any]] = ([], [])
         with open(self.config_path) as f:
             self.read_config(f)
 
     def read_config(self, file: TextIO) -> None:
-        valid_line_count = 0
-        for idx, line in enumerate(file):
+        """
+        Read the configuration file line by line and process each one.
+
+        Blank lines and comments (starting with '#') are ignored and
+        do not count toward the valid line count used to identify the
+        first (nb_drones) line.
+
+        Args:
+            file (TextIO): Open file handle to read lines from.
+        """
+        valid_line_count: int = 0
+        for idx, line in enumerate(file, start=1):
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
@@ -35,6 +74,21 @@ class Parser:
             idx: int,
             valid_line_count: int,
             ) -> None:
+        """
+        Validate the basic structure of a single configuration line.
+
+        Args:
+            line (str): The stripped line content.
+            idx (int): Line number in the file, used for error
+                messages.
+            valid_line_count (int): Position of this line among
+                non-blank, non-comment lines (1 for the first one).
+
+        Raises:
+            ValueError: If the line has no ':' separator, if the
+                first line does not define nb_drones as an integer,
+                or if the line's prefix is not one of PREFIXES.
+        """
         splited: list[str] = line.split(":", 1)
         if len(splited) < 2:
             raise ValueError(f"line {idx}: has invalid line format")
@@ -54,182 +108,286 @@ class Parser:
                     f"line {idx}: dosent contain any allowed prefix"
                 )
 
-    def validate_meta_data(
+    def validate_meta_data_zone(
             self,
-            meta_str: str | None,
+            meta_data: list[str],
             idx: int,
-            type: str,
             ) -> dict[str, str]:
-        if meta_str is None:
-            return {}
+        """
+        Parse and validate the metadata block of a zone line.
 
-        meta_str = meta_str.strip()
-        if not meta_str:
-            return {}
+        Args:
+            meta_data (list[str]): Tokens making up the metadata
+                block, e.g. ["[zone=restricted", "color=red]"].
+            idx (int): Line number, used for error messages.
 
-        if not (meta_str.startswith("[") and meta_str.endswith("]")):
-            raise ValueError(
-                f"line {idx}: metadata must be wrapped in [ ]"
-            )
+        Returns:
+            dict[str, str]: Mapping of metadata key to raw string
+            value (e.g. {"zone": "restricted", "color": "red"}).
 
-        if meta_str.count("[") != 1 or meta_str.count("]") != 1:
-            raise ValueError(f"line {idx}: only one metadata block is allowed")
-
-        inner = meta_str[1:-1].strip()
-        if not inner:
-            return {}
-
-        meta: dict[str, str] = {}
-        for part in inner.split():
-            if part.count("=") != 1:
-                raise ValueError(
-                    f"line {idx}: invalid metadata attribute '{part}'"
-                )
-
-            key, value = part.split("=")
-            key, value = key.strip(), value.strip()
-
-            if not key or not value:
-                raise ValueError(
-                    f"line {idx}: invalid metadata attribute '{part}'"
-                )
-            if type == "zone" and key not in self.ZONE_META_KEYS:
-                raise ValueError(
-                    f"line {idx}: unknown zone metadata attribute '{key}'"
-                )
-            if type == "connection" and key not in self.CONNECTION_META_KEYS:
-                raise ValueError(
-                    f"line {idx}: unknown connection metadata "
-                    f"attribute '{key}'"
-                )
-
-            if key in meta:
-                raise ValueError(
-                    f"line {idx}: duplicate metadata attribute '{key}'"
-                )
-
-            meta[key] = value
-        return meta
-
-    def validate_zone(self, line: str, idx: int) -> dict[str, Any]:
-        prefix, _, rest = line.partition(":")
-        prefix = prefix.strip()
-        existing_names = [el["name"] for el in self.data["zones"]]
-        if prefix not in ("start_hub", "end_hub", "hub"):
-            raise ValueError(
-                f"line {idx}: invalid zone prefix '{prefix}'"
-            )
-
-        rest = rest.strip()
-
-        meta_str = None
-        if "[" in rest:
-            body, bracket_pos = rest[: rest.index("[")], rest.index("[")
-            meta_str = rest[bracket_pos:]
-            rest = body.strip()
-        else:
-            body = rest
-
-        tokens = body.split()
-        if len(tokens) != 3:
-            raise ValueError(f"line {idx}: invalid zone line format")
-
-        name, x_raw, y_raw = tokens
-
-        if "-" in name or " " in name:
-            raise ValueError(
-                f"line {idx}: zone name cannot contain dashes or spaces"
-            )
-
-        if name in existing_names:
-            raise ValueError(f"line {idx}: duplicate zone name '{name}'")
-
-        if not x_raw.lstrip("-").isdigit():
-            raise ValueError(f"line {idx}: invalid x coordinate '{x_raw}'")
-        if not y_raw.lstrip("-").isdigit():
-            raise ValueError(f"line {idx}: invalid y coordinate '{y_raw}'")
-
-        meta = self.validate_meta_data(meta_str, idx, "zone")
-
-        zone_type = meta.get("zone", "normal")
-        if zone_type not in self.VALID_ZONE_TYPES:
-            raise ValueError(f"line {idx}: invalid zone type '{zone_type}'")
-
-        max_drones_raw = meta.get("max_drones")
-        if max_drones_raw is not None and (
-            not max_drones_raw.isdigit() or int(max_drones_raw) <= 0
+        Raises:
+            ValueError: If the metadata block is malformed, uses an
+                unknown key, has an invalid zone type or max_drones
+                value, or repeats the same key twice.
+        """
+        meta_data_result: dict[str, str] = {}
+        meta_line: str = " ".join(meta_data)
+        if (
+            not meta_line.strip().startswith("[")
+            and meta_line.strip()[-1] == "]"
         ):
             raise ValueError(
-                f"line {idx}: max_drones must be a positive integer"
+                f"line {idx}: invalid meta data, "
+                "mata data must be enter Square Brackets ([, ])."
             )
 
+        meta_line = meta_line.strip()
+        splited_meta_data: list[str] = (
+            meta_line[1:len(meta_line) - 1].strip().split()
+        )
+        for e in splited_meta_data:
+            e = e.strip()
+            splited_e: list[str] = e.split("=")
+            if e.count("=") != 1 or len(splited_e) != 2 or not splited_e[1]:
+                raise ValueError(
+                    f"line {idx}: invalid meta data, "
+                    "mata data must have this pattern [type=value]."
+                )
+
+            if not splited_e[0] in self.ZONE_META_KEYS:
+                raise ValueError(
+                    f"line {idx}: invalid meta data type, "
+                    "allowed meta data types are (color, zone, "
+                    "max_drones)."
+                )
+
+            if (
+                splited_e[0] == "zone"
+                and splited_e[1].strip() not in self.VALID_ZONE_TYPES
+            ):
+                raise ValueError(
+                    f"line {idx}: invalid meta data zone, "
+                    "allowed meta data zones are (restricted, "
+                    "priority, normal, blocked)."
+                )
+
+            if (
+                splited_e[0] == "max_drones"
+                and not splited_e[1].strip().isdigit()
+            ):
+                raise ValueError(
+                    f"line {idx}: invalid meta data value, "
+                    "max_drones value must be integer."
+                )
+
+            if (
+                splited_e[0] == "max_drones"
+                and int(splited_e[1].strip()) <= 0
+            ):
+                raise ValueError(
+                    f"line {idx}: invalid meta data value, "
+                    "max_drones value must be greater than zero."
+                )
+
+            if splited_e[0].strip() in meta_data_result.keys():
+                raise ValueError(
+                    f"line {idx}: invalid meta data, "
+                    "duplicate meta data types detected."
+                )
+
+            meta_data_result[splited_e[0].strip()] = splited_e[1].strip()
+
+        return meta_data_result
+
+    def validate_zone(self, line: str, idx: int) -> dict[str, Any]:
+        """
+        Parse and validate a hub / start_hub / end_hub zone line.
+
+        Args:
+            line (str): The full zone line, including its prefix.
+            idx (int): Line number, used for error messages.
+
+        Returns:
+            dict[str, Any]: The parsed zone, with its prefix, name,
+            coordinates, zone type, color, and max_drones capacity.
+
+        Raises:
+            ValueError: If the line format is invalid, the zone name
+                contains dashes or already exists, the coordinates
+                are not numbers or are already used by another zone.
+        """
+        prefix: str = line.split(":")[0].strip()
+        meta: dict[str, str] = {}
+        line_data: str = ":".join(line.split(":")[1:])
+        splited_line: list[str] = line_data.split()
+        if len(splited_line) < 3:
+            raise ValueError(f"line {idx}: Invalid line format.")
+        name: str = splited_line[0].strip()
+        x: str = splited_line[1].strip()
+        y: str = splited_line[2].strip()
+        if name.find("-") != -1:
+            raise ValueError(
+                f"line {idx}: Invalid zone name, "
+                "zone name must not contain dashes."
+            )
+        if name in self.zones_data[0]:
+            raise ValueError(
+                f"line {idx}: Invalid zone name, "
+                "this zone name already exist."
+            )
+
+        if x.startswith("-") or x.startswith("+"):
+            if not x[1:].isdigit():
+                raise ValueError(
+                    f"line {idx}: Invalid coordinates, "
+                    "coordinates (x-y) must be numbers."
+                )
+        else:
+            if not x.isdigit():
+                raise ValueError(
+                    f"line {idx}: Invalid coordinates, "
+                    "coordinates (x-y) must be numbers."
+                )
+
+        if y.startswith("-") or y.startswith("+"):
+            if not y[1:].isdigit():
+                raise ValueError(
+                    f"line {idx}: Invalid coordinates, "
+                    "coordinates (x-y) must be numbers."
+                )
+        else:
+            if not x.isdigit():
+                raise ValueError(
+                    f"line {idx}: Invalid coordinates, "
+                    "coordinates (x-y) must be numbers."
+                )
+
+        if (x, y) in self.zones_data[1]:
+            raise ValueError(
+                f"line {idx}: Invalid coordinates, "
+                "coordinates already given to another zone."
+            )
+
+        if len(splited_line) > 3:
+            meta = self.validate_meta_data_zone(splited_line[3:], idx)
+
+        self.zones_data[0].append(name)
+        self.zones_data[1].append((x, y))
         return {
             "prefix": prefix,
             "name": name,
-            "x": int(x_raw),
-            "y": int(y_raw),
-            "zone_type": zone_type,
-            "color": meta.get("color"),
-            "max_drones": int(max_drones_raw) if max_drones_raw else 1,
+            "x": int(x),
+            "y": int(y),
+            "zone_type": meta.get("zone", "normal"),
+            "color": meta.get("color", "white"),
+            "max_drones": int(meta.get("max_drones", "1")),
         }
 
-    def validate_connection(
+    def validate_meta_data_connection(
             self,
-            line: str,
+            meta_data: list[str],
             idx: int,
-            ) -> dict[str, Any]:
-        prefix, _, rest = line.partition(":")
-        prefix = prefix.strip()
-        if prefix != "connection":
-            raise ValueError(
-                f"line {idx}: invalid connection prefix '{prefix}'"
-            )
+            ) -> dict[str, str]:
+        """
+        Parse and validate the metadata block of a connection line.
 
-        rest = rest.strip()
-        existing_names = [el["name"] for el in self.data["zones"]]
-        meta_str = None
-        if "[" in rest:
-            bracket_pos = rest.index("[")
-            meta_str = rest[bracket_pos:]
-            rest = rest[:bracket_pos].strip()
+        Args:
+            meta_data (list[str]): Tokens making up the metadata
+                block, e.g. ["[max_link_capacity=2]"].
+            idx (int): Line number, used for error messages.
 
-        if "-" not in rest:
-            raise ValueError(
-                f"line {idx}: invalid connection format, expected 'a-b'"
-            )
+        Returns:
+            dict[str, str]: Mapping containing "max_link_capacity"
+            when present.
 
-        a, _, b = rest.partition("-")
-        a, b = a.strip(), b.strip()
-
-        if not a or not b:
-            raise ValueError(
-                f"line {idx}: invalid connection format, expected 'a-b'"
-            )
-        if a == b:
-            raise ValueError(f"line {idx}: a zone cannot connect to itself")
-        if a not in existing_names:
-            raise ValueError(
-                f"line {idx}: connection references undefined zone '{a}'"
-            )
-        if b not in existing_names:
-            raise ValueError(
-                f"line {idx}: connection references undefined zone '{b}'"
-            )
-
-        meta = self.validate_meta_data(meta_str, idx, "connection")
-
-        capacity_raw = meta.get("max_link_capacity")
-        if capacity_raw is not None and (
-            not capacity_raw.isdigit() or int(capacity_raw) <= 0
+        Raises:
+            ValueError: If the metadata block is malformed or the
+                max_link_capacity value is not a positive integer.
+        """
+        meta_data_result: dict[str, str] = {}
+        meta_line: str = " ".join(meta_data)
+        if (
+            not meta_line.strip().startswith("[")
+            and meta_line.strip()[-1] == "]"
         ):
             raise ValueError(
-                f"line {idx}: max_link_capacity must be a positive integer"
+                f"line {idx}: invalid meta data, "
+                "mata data must be enter Square Brackets ([, ])."
             )
+        meta_data_text: list[str] = (
+            meta_line[1:len(meta_line) - 1].strip().split("=")
+        )
+        if (
+            len(meta_data_text) != 2
+            or meta_data_text[0].strip() != "max_link_capacity"
+        ):
+            raise ValueError(
+                f"line {idx}: invalid meta data, "
+                "meta data pattern must be like this "
+                "[max_link_capacity=integer]."
+            )
+        if not (
+            meta_data_text[1].strip().isdigit()
+            and int(meta_data_text[1].strip()) > 0
+        ):
+            raise ValueError(
+                f"line {idx}: invalid meta data, "
+                "value of max_link_capacity must integer greater "
+                "than zero."
+            )
+        meta_data_result[meta_data_text[0].strip()] = (
+            meta_data_text[1].strip()
+        )
 
+        return meta_data_result
+
+    def validate_connection(self, line: str, idx: int) -> dict[str, Any]:
+        """
+        Parse and validate a connection line.
+
+        Args:
+            line (str): The full connection line, including its
+                prefix.
+            idx (int): Line number, used for error messages.
+
+        Returns:
+            dict[str, Any]: The parsed connection, with the two
+            connected zone names and its max_link_capacity.
+
+        Raises:
+            ValueError: If the line format is invalid, the connection
+                does not have exactly two dash-separated zone names,
+                or either zone name is undeclared.
+        """
+        meta: dict[str, str] = {}
+        line_data: str = ":".join(line.split(":")[1:])
+        splited_line: list[str] = line_data.split()
+        if len(splited_line) < 1:
+            raise ValueError(f"line {idx}: Invalid line format.")
+        connection_zones: str = splited_line[0].strip()
+        if (
+            connection_zones.count("-") != 1
+            or len(connection_zones.split("-")) != 2
+        ):
+            raise ValueError(
+                f"line {idx}: Invalid connection. "
+                "connection must be dash between two zones."
+            )
+        a: str = connection_zones.split("-")[0].strip()
+        b: str = connection_zones.split("-")[1].strip()
+        if a not in self.zones_data[0] or b not in self.zones_data[0]:
+            raise ValueError(
+                f"line {idx}: Invalid connection. "
+                "connection must be between two existing zones."
+            )
+        if len(splited_line) > 1:
+            meta = self.validate_meta_data_connection(
+                splited_line[1:], idx
+            )
         return {
             "zone_a": a,
             "zone_b": b,
-            "max_link_capacity": int(capacity_raw) if capacity_raw else 1,
+            "max_link_capacity": int(meta.get("max_link_capacity", "1")),
         }
 
     def read_line(
@@ -238,20 +396,42 @@ class Parser:
             valid_line_count: int,
             idx: int,
             ) -> None:
+        """
+        Dispatch a validated line to the right handler and store it.
+
+        For the first line, records nb_drones. For zone lines (hub,
+        start_hub, end_hub), parses and appends a zone. For connection
+        lines, parses and appends a connection.
+
+        Args:
+            line (str): The stripped line content.
+            valid_line_count (int): Position of this line among
+                non-blank, non-comment lines.
+            idx (int): Line number, used for error messages.
+        """
         splited: list[str] = line.split(":", 1)
-        self.prefixe = splited[0].strip().lower()
+        self.prefixe: str = splited[0].strip().lower()
         if valid_line_count == 1:
             self.data[splited[0].strip()] = int(splited[1].strip())
             return
         else:
             if splited[0].strip().lower() in ["hub", "start_hub", "end_hub"]:
-                self.data["zones"].append(
-                    self.validate_zone(line.strip().lower(), idx)
+                zone_data: dict[str, Any] = self.validate_zone(
+                    line.strip().lower(), idx
                 )
+                self.data["zones"].append(zone_data)
             elif splited[0].strip().lower() == "connection":
-                self.data["connections"].append(
-                    self.validate_connection(line.strip().lower(), idx)
+                connection_data: dict[str, Any] = self.validate_connection(
+                    line.strip().lower(), idx
                 )
+                self.data["connections"].append(connection_data)
 
     def get_data(self) -> dict[str, Any]:
+        """
+        Return the parsed configuration data.
+
+        Returns:
+            dict[str, Any]: The full parsed configuration, containing
+            nb_drones, zones, and connections.
+        """
         return self.data
