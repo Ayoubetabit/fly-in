@@ -28,7 +28,7 @@ class Simulation:
         self.zones: dict[str, Zone] = self._create_zones()
         self.connections: list[Connection] = self._create_connections()
         self.map: Map = Map(data)
-        self.graph: dict[str, Connection] = self._get_map()
+        self.graph: dict[str, list[Connection]] = self._get_map()
         self.path_finder: PathsProvider = PathsProvider(
             self.graph, self.zones, self.connections
         )
@@ -49,7 +49,7 @@ class Simulation:
     def _create_connections(self) -> list[Connection]:
         return [Connection(con) for con in self.data["connections"]]
 
-    def _get_map(self) -> dict[str, Connection]:
+    def _get_map(self) -> dict[str, list[Connection]]:
         self.map.build(self.zones, self.connections)
         return self.map.graph
 
@@ -62,7 +62,7 @@ class Simulation:
             zone for zone in self.zones.values()
             if zone.prefix == "end_hub"
         ][0]
-        paths: list[tuple[list[tuple[str, int]], int]] = (
+        paths: list[list[Any]] = (
             self.path_finder.get_shortest_paths(start, end)
         )
         if len(paths) == 0:

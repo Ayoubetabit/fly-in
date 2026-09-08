@@ -1,25 +1,24 @@
-# Easy Level 1: Simple linear path
 nb_drones: 2
-
-start_hub: start 0 0 [   max_drones=5   color=yellow  color=ed  ]
+start_hub: start 0 0 [color=1000 zone=normal max_drones=10]
 hub: A 1 0 [color=blue]
-hub: B 1 0 [color=blue zone=restricted]
-hub: C 1 0 [color=blue]
-hub: D 2 0 [color=blue]
-hub: X 2 0 [color=blue zone=restricted ]
-end_hub: goal 3 0 [color=red]
+hub: R 1 1 [color=blue]
+hub: B 2 0 [color=blue zone=restricted]
+hub: C 1 2 [color=yellow]
+hub: D 2 2 [color=yellow]
+hub: X 2 1 [color=blue zone=restricted ]
+end_hub: goal 3 0 [color=red zone=restricted]
 
 connection: start-A [max_link_capacity=1]
-connection: start-C [max_link_capacity=1 ]
-connection: X-C
-connection: X-A
+connection: start-C [max_link_capacity=1]
+connection: X-C [max_link_capacity=1]
+connection: X-A [max_link_capacity=1]
 
 # test connections hard
 connection: X-goal
-connection: B-D
-connection: A-C
+connection: B-D [max_link_capacity=1]
+connection: A-C [max_link_capacity=1]
 
-connection: X-D
-connection: X-B
-connection: D-goal
-connection: B-goal
+connection: X-D [max_link_capacity=1]
+connection: X-B [max_link_capacity=1]
+connection: D-goal [max_link_capacity=1]
+connection: B-goal [max_link_capacity=1]

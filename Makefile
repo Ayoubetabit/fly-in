@@ -14,8 +14,8 @@ debug:
 	$(PYTHON) -m pdb $(MAIN)
 
 lint:
-	flake8 .
-	mypy . \
+	flake8 *.py
+	mypy *.py \
 		--warn-return-any \
 		--warn-unused-ignores \
 		--ignore-missing-imports \

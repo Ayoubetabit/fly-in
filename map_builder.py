@@ -1,20 +1,26 @@
+from typing import Iterable
+
 from zone_factory import Zone
 from connection import Connection
+
 
 class Map:
     def __init__(self, data: dict):
         self.data = data
-        self.zones: list[Zone] = []
+        self.zones: Iterable[Zone] = []
         self.connections: list[Connection] = []
-        self.graph = {}
+        self.graph: dict[str, list[Connection]] = {}
 
-    def build(self, zones: dict[str, Zone], connections: list[Connection]):
+    def build(
+            self,
+            zones: dict[str, Zone],
+            connections: list[Connection],
+            ) -> None:
         self.zones = zones.values()
         self.connections = connections
         self._build_graph()
-        
 
-    def _build_graph(self):
+    def _build_graph(self) -> None:
         self.graph.clear()
 
         for zone in self.zones:
