@@ -45,8 +45,27 @@ class Parser:
             "connections": [],
         }
         self.zones_data: tuple[list[Any], list[Any]] = ([], [])
-        with open(self.config_path) as f:
-            self.read_config(f)
+        self.duplicated_data = {
+            "prefixes": [],
+            "connections": []
+        }
+        try:
+            with open(self.config_path) as f:
+                if f.read().strip() == "":
+                    raise ValueError("The configuration file is empty.")
+                f.seek(0)
+                self.read_config(f)
+        except FileNotFoundError:
+            raise ValueError("Configuration file not found.")
+
+        except PermissionError:
+            raise ValueError("Permission denied when reading configuration file.")
+
+        except IsADirectoryError:
+            raise ValueError("The configuration path is a directory.")
+
+        except OSError as e:
+            raise ValueError(f"Unable to read configuration file: {e}")
 
     def read_config(self, file: TextIO) -> None:
         """
@@ -65,8 +84,26 @@ class Parser:
             if not line or line.startswith("#"):
                 continue
             valid_line_count += 1
+            try:
+                detecte_comment = line.index("#")
+                line = line[:detecte_comment].strip()
+                
+            except ValueError:
+                pass
             self.is_valid_line(line, idx, valid_line_count)
             self.read_line(line, valid_line_count, idx)
+        if len(self.data["zones"]) <= 1:
+            raise ValueError("Invalid map, "\
+            "the map need to contain at least two zone (start_hub - end_hub).")
+        if len(self.data["connections"]) < 1:
+            raise ValueError("Invalid map, "\
+            "the map need to contain at least one connection.")
+        if not any(z["prefix"] == "start_hub" for z in self.data["zones"]):
+            raise ValueError("The map doesn't contain any start zone (start_hub).")
+        if not any(z["prefix"] == "start_hub" for z in self.data["zones"]):
+            raise ValueError("The map doesn't contain any start zone (start_hub).")
+        if not any(z["prefix"] == "end_hub" for z in self.data["zones"]):
+            raise ValueError("The map doesn't contain any end zone (end_hub).")
 
     def is_valid_line(
             self,
@@ -83,30 +120,56 @@ class Parser:
                 messages.
             valid_line_count (int): Position of this line among
                 non-blank, non-comment lines (1 for the first one).
-
         Raises:
             ValueError: If the line has no ':' separator, if the
                 first line does not define nb_drones as an integer,
                 or if the line's prefix is not one of PREFIXES.
         """
+        
         splited: list[str] = line.split(":", 1)
+        prefix: str = splited[0].lower()
+        if prefix and prefix[-1] not in ("s", "b", "n"):
+            raise ValueError(f"line {idx}: has invalid line format.")
+        prefix = splited[0].strip()
         if len(splited) < 2:
-            raise ValueError(f"line {idx}: has invalid line format")
+            raise ValueError(f"line {idx}: has invalid line format.")
 
         if valid_line_count == 1:
-            if splited[0].strip().lower() != "nb_drones":
+            if prefix != "nb_drones":
                 raise ValueError(
-                    f"line {idx}: first line must contain nbr of drones"
+                    f"line {idx}: first line must contain nbr of drones."
                 )
-            if not splited[1].strip().isdigit():
+            try:
+                nb_drones = int(splited[1].strip())
+            except ValueError:
                 raise ValueError(
-                    f"line {idx}: first line must contain nbr of drones"
+                    f"line {idx}: nb_drones value must contain a positive integer."
                 )
+            if not (nb_drones >= 1):
+                raise ValueError(
+                    f"line {idx}: nb_drones value must contain a positive integer."
+                )
+            self.duplicated_data["prefixes"].append(prefix)
         else:
-            if splited[0].strip().lower() not in self.PREFIXES:
+            if (prefix in  ("nb_drones", "start_hub", "end_hub")
+                and prefix in self.duplicated_data["prefixes"]):
+
                 raise ValueError(
-                    f"line {idx}: dosent contain any allowed prefix"
+                    f"line {idx}: duplicat prefix, map must"\
+                    " containe one of required prefixes"\
+                    "(nb_drones, start_hub, end_hub)."
                 )
+            if prefix == "nb_drones":
+                raise ValueError(
+                    f"line {idx}: the line nb_drones must"\
+                    " be in the fisrt valide line on the config."
+                )
+            if prefix not in self.PREFIXES:
+                raise ValueError(
+                    f"line {idx}: dosent contain any allowed prefix."
+                )
+            if (prefix in  ("nb_drones", "start_hub", "end_hub")):
+                self.duplicated_data["prefixes"].append(prefix)
 
     def validate_meta_data_zone(
             self,
@@ -132,8 +195,8 @@ class Parser:
         """
         meta_data_result: dict[str, str] = {}
         meta_line: str = " ".join(meta_data)
-        if (
-            not meta_line.strip().startswith("[")
+        if not (
+            meta_line.strip().startswith("[")
             and meta_line.strip()[-1] == "]"
         ):
             raise ValueError(
@@ -145,10 +208,15 @@ class Parser:
         splited_meta_data: list[str] = (
             meta_line[1:len(meta_line) - 1].strip().split()
         )
+        if len(splited_meta_data) < 1:
+            raise ValueError(
+                    f"line {idx}: invalid meta data, "
+                    "mata data must have this pattern [type=value]."
+                )
         for e in splited_meta_data:
             e = e.strip()
-            splited_e: list[str] = e.split("=")
-            if e.count("=") != 1 or len(splited_e) != 2 or not splited_e[1]:
+            splited_e: list[str] = e.split("=", 1)
+            if len(splited_e) != 2 or not splited_e[1]:
                 raise ValueError(
                     f"line {idx}: invalid meta data, "
                     "mata data must have this pattern [type=value]."
@@ -173,21 +241,16 @@ class Parser:
 
             if (
                 splited_e[0] == "max_drones"
-                and not splited_e[1].strip().isdigit()
             ):
-                raise ValueError(
-                    f"line {idx}: invalid meta data value, "
-                    "max_drones value must be integer."
-                )
-
-            if (
-                splited_e[0] == "max_drones"
-                and int(splited_e[1].strip()) <= 0
-            ):
-                raise ValueError(
-                    f"line {idx}: invalid meta data value, "
-                    "max_drones value must be greater than zero."
-                )
+                try:
+                    if int(splited_e[1].strip()) <= 0:
+                        raise ValueError()
+                except ValueError:
+                    raise ValueError(
+                            f"line {idx}: invalid meta data, "
+                            "value of max_link_capacity must be an integer"
+                            " greater than zero."
+                        )
 
             if splited_e[0].strip() in meta_data_result.keys():
                 raise ValueError(
@@ -195,8 +258,7 @@ class Parser:
                     "duplicate meta data types detected."
                 )
 
-            meta_data_result[splited_e[0].strip()] = splited_e[1].strip()
-
+            meta_data_result[splited_e[0].strip().lower()] = splited_e[1].strip().lower()
         return meta_data_result
 
     def validate_zone(self, line: str, idx: int) -> dict[str, Any]:
@@ -236,31 +298,14 @@ class Parser:
                 "this zone name already exist."
             )
 
-        if x.startswith("-") or x.startswith("+"):
-            if not x[1:].isdigit():
-                raise ValueError(
+        try:
+            int(x)
+            int(y)
+        except ValueError:
+            raise ValueError(
                     f"line {idx}: Invalid coordinates, "
                     "coordinates (x-y) must be numbers."
-                )
-        else:
-            if not x.isdigit():
-                raise ValueError(
-                    f"line {idx}: Invalid coordinates, "
-                    "coordinates (x-y) must be numbers."
-                )
-
-        if y.startswith("-") or y.startswith("+"):
-            if not y[1:].isdigit():
-                raise ValueError(
-                    f"line {idx}: Invalid coordinates, "
-                    "coordinates (x-y) must be numbers."
-                )
-        else:
-            if not x.isdigit():
-                raise ValueError(
-                    f"line {idx}: Invalid coordinates, "
-                    "coordinates (x-y) must be numbers."
-                )
+            )
 
         if (x, y) in self.zones_data[1]:
             raise ValueError(
@@ -274,12 +319,12 @@ class Parser:
         self.zones_data[0].append(name)
         self.zones_data[1].append((x, y))
         return {
-            "prefix": prefix,
+            "prefix": prefix.lower(),
             "name": name,
             "x": int(x),
             "y": int(y),
-            "zone_type": meta.get("zone", "normal"),
-            "color": meta.get("color", "white"),
+            "zone_type": meta.get("zone", "normal").lower(),
+            "color": meta.get("color", "white").lower(),
             "max_drones": int(meta.get("max_drones", "1")),
         }
 
@@ -306,8 +351,8 @@ class Parser:
         """
         meta_data_result: dict[str, str] = {}
         meta_line: str = " ".join(meta_data)
-        if (
-            not meta_line.strip().startswith("[")
+        if not (
+            meta_line.strip().startswith("[")
             and meta_line.strip()[-1] == "]"
         ):
             raise ValueError(
@@ -326,17 +371,18 @@ class Parser:
                 "meta data pattern must be like this "
                 "[max_link_capacity=integer]."
             )
-        if not (
-            meta_data_text[1].strip().isdigit()
-            and int(meta_data_text[1].strip()) > 0
-        ):
+        try:
+            if int(meta_data_text[1].strip()) <= 0:
+                raise ValueError()
+        except ValueError:
             raise ValueError(
-                f"line {idx}: invalid meta data, "
-                "value of max_link_capacity must integer greater "
-                "than zero."
-            )
-        meta_data_result[meta_data_text[0].strip()] = (
-            meta_data_text[1].strip()
+                    f"line {idx}: invalid meta data, "
+                    "value of max_link_capacity must be an integer"
+                    " greater than zero."
+                )
+            
+        meta_data_result[meta_data_text[0].strip().lower()] = (
+            meta_data_text[1].strip().lower()
         )
 
         return meta_data_result
@@ -380,6 +426,18 @@ class Parser:
                 f"line {idx}: Invalid connection. "
                 "connection must be between two existing zones."
             )
+        if (a, b) in self.duplicated_data["connections"]:
+            raise ValueError(
+                f"line {idx}: Invalid connection. "
+                "the same connection must not appear more than once."
+            )
+        elif (b, a) in self.duplicated_data["connections"]:
+            raise ValueError(
+                f"line {idx}: Invalid connection. "
+                "the same connection must not appear more than once."
+            )
+
+        self.duplicated_data["connections"].append((a, b))
         if len(splited_line) > 1:
             meta = self.validate_meta_data_connection(
                 splited_line[1:], idx
@@ -411,18 +469,22 @@ class Parser:
         """
         splited: list[str] = line.split(":", 1)
         self.prefixe: str = splited[0].strip().lower()
+        if not splited[1].startswith(" "):
+            raise ValueError(
+                f"line {idx}: Invalid line format. "
+            )
         if valid_line_count == 1:
-            self.data[splited[0].strip()] = int(splited[1].strip())
+            self.data[splited[0].strip().lower()] = int(splited[1].strip())
             return
         else:
             if splited[0].strip().lower() in ["hub", "start_hub", "end_hub"]:
                 zone_data: dict[str, Any] = self.validate_zone(
-                    line.strip().lower(), idx
+                    line.strip(), idx
                 )
                 self.data["zones"].append(zone_data)
             elif splited[0].strip().lower() == "connection":
                 connection_data: dict[str, Any] = self.validate_connection(
-                    line.strip().lower(), idx
+                    line.strip(), idx
                 )
                 self.data["connections"].append(connection_data)
 

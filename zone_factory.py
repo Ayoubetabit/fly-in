@@ -47,13 +47,15 @@ class Zone:
     def __init__(self, data_zone: dict[str, Any]):
         self.prefix = data_zone["prefix"]
         self.name = data_zone["name"]
-        self.color = data_zone.get("color", "white")
+        self.color = data_zone.get("color", None)
         self.colorized_name = self._colorize(self.name, self.color)
         if self.prefix in ["start_hub", "end_hub"]:
             self.max_drones = inf
         else:
             self.max_drones = data_zone.get("max_drones", 1)
         self.zone = data_zone.get("zone_type", "normal")
+        if self.prefix in ["start_hub", "end_hub"] and self.zone == "blocked":
+            raise ValueError("No path found for simulation to start")
         self.capacity = 0
 
     def _colorize(self, text: str, color: str) -> str:

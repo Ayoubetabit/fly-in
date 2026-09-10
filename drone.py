@@ -113,8 +113,9 @@ class Drone:
         paths[:end] = sorted(
             paths[:end],
             key=lambda p: sum(
-                self.zones[zone[0]].zone == "priority" for zone in p[0]
-            )
+                self.zones[z[0]].zone == "priority" for z in p[0]
+            ),
+            reverse=True
         )
         self.chosen_path = paths[0]
         paths[0][1] = paths[0][1] + 1
