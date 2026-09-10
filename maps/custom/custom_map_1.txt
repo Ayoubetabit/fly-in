@@ -1,24 +1,15 @@
-nb_drones: 2
-start_hub: start 0 0 [color=1000 zone=normal max_drones=10]
-hub: A 1 0 [color=blue]
-hub: R 1 1 [color=blue]
-hub: B 2 0 [color=blue zone=restricted]
-hub: C 1 2 [color=yellow]
-hub: D 2 2 [color=yellow]
-hub: X 2 1 [color=blue zone=restricted ]
-end_hub: goal 3 0 [color=red zone=restricted]
+nb_drones: 5
 
-connection: start-A [max_link_capacity=1]
-connection: start-C [max_link_capacity=1]
-connection: X-C [max_link_capacity=1]
-connection: X-A [max_link_capacity=1]
+start_hub: s 3 3 [max_drones=123]
+end_hub: g#oal 10 10 [max_drones=2]
+hub: roof1 3 4 [zone=restricted ]
+hub: roof2 6 2 [zone=normal color=blue]
+hub: [corridorA 4 3 [zone=priority color=gre#en max_drones=10]
+hub: tunnelB] 5 5 [zone=normal color=rainbow]
+hub: obstacleX 5 3
 
-# test connections hard
-connection: X-goal
-connection: B-D [max_link_capacity=1]
-connection: A-C [max_link_capacity=1]
-
-connection: X-D [max_link_capacity=1]
-connection: X-B [max_link_capacity=1]
-connection: D-goal [max_link_capacity=1]
-connection: B-goal [max_link_capacity=1]
+connection: s-[corridorA
+connection: roof1-roof2
+connection: roof2-goal
+connection: [corridorA-tunnelB] [max_link_capacity=1]
+connection: tunnelB]-goal
