@@ -11,11 +11,11 @@ install:
 	$(PIP) install flake8 mypy
 
 debug:
-	$(PYTHON) -m pdb $(MAIN)
+	$(PYTHON) -m pdb $(MAIN) ${FILE}
 
 lint:
-	flake8 *.py
-	mypy *.py \
+	$(PYTHON) -m flake8 *.py
+	$(PYTHON) -m mypy *.py \
 		--warn-return-any \
 		--warn-unused-ignores \
 		--ignore-missing-imports \

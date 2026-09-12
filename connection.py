@@ -16,3 +16,11 @@ class Connection():
         self.zone_b: str = connection_data["zone_b"]
         self.max_capacity: int = connection_data.get("max_link_capacity", 1)
         self.capacity: int = 0
+
+    def get_target_zone(self, current_zone: str) -> str:
+        detected_zone: str
+        if self.zone_a == current_zone:
+            detected_zone = self.zone_b
+        if self.zone_b == current_zone:
+            detected_zone = self.zone_a
+        return (detected_zone)

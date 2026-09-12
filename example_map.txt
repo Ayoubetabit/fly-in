@@ -1,0 +1,21 @@
+nb_drones: 6
+start_hub: start 1 1 [color=yellow]
+end_hub: end 1 2 [color=red]
+hub: a 2 3 [color=blue max_drones=6]
+hub: b 2 4 [color=blue max_drones=6 ]
+hub: c 2 5 [color=blue max_drones=6 zone=priority]
+hub: x -1 3 [color=green max_drones=6]
+#hub: y -1 4 [color=green max_drones=4]
+hub: z -1 5 [color=green max_drones=6 ]
+hub: node 1 7 [color=rainbow max_drones=6]
+
+connection: start-a [max_link_capacity=6]
+connection: a-b [max_link_capacity=6]
+connection: b-c [max_link_capacity=6]
+connection: c-node [max_link_capacity=6]
+connection: start-x [max_link_capacity=6]
+connection: x-z [max_link_capacity=6]
+connection: z-node [max_link_capacity=6]
+
+connection: end-node [max_link_capacity=6]
+

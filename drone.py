@@ -85,7 +85,8 @@ class Drone:
 
         return None
 
-    def chose_path(self, paths: list[list[Any]]) -> list[list[Any]]:
+    def chose_path(self, paths: list[list[Any]],
+                   path_finder) -> list[list[Any]]:
         """
         Select the best path for this drone among the given options.
 
@@ -103,25 +104,16 @@ class Drone:
             list[list[Any]]: The same paths, sorted and with the
             chosen path's cost incremented.
         """
-        paths.sort(key=lambda p: p[1])
-        if not paths:
+        if len(paths) == 1:
+            self.chosen_path = paths[0]
+            paths[0][1] = paths[0][1] + 1
             return paths
-        first_cost = paths[0][1]
-        end = 0
-        while end < len(paths) and paths[end][1] == first_cost:
-            end += 1
-        paths[:end] = sorted(
-            paths[:end],
-            key=lambda p: sum(
-                self.zones[z[0]].zone == "priority" for z in p[0]
-            ),
-            reverse=True
-        )
+        paths = path_finder.sort_paths(paths)
         self.chosen_path = paths[0]
         paths[0][1] = paths[0][1] + 1
         return paths
 
-    def move(self) -> int:
+    def move(self, fake: bool) -> int:
         """
         Advance the drone by one simulation turn.
 
@@ -135,19 +127,18 @@ class Drone:
             turn, 0 if it stayed in place.
         """
         if self.restricted_link:
-            if self.restricted_link.zone_a == self.current_zone:
-                detected_zone = self.restricted_link.zone_b
-            elif self.restricted_link.zone_b == self.current_zone:
-                detected_zone = self.restricted_link.zone_a
+            detected_zone = \
+                self.restricted_link.get_target_zone(self.current_zone)
             self.restricted_link.capacity -= 1
             self.restricted_link = None
             self.current_zone = detected_zone
             if self.zones[detected_zone].prefix == "end_hub":
                 self.finished = True
-            print(
-                f"D{self.id}-{self.zones[detected_zone].colorized_name}",
-                end=" ",
-            )
+            if not fake:
+                print(
+                    f"D{self.id}-{self.zones[detected_zone].colorized_name}",
+                    end=" ",
+                )
             return (1)
 
         else:
@@ -168,12 +159,13 @@ class Drone:
                     self.restricted_link = connection
                     self.zones[self.current_zone].capacity -= 1
                     self.zones[next_step[0]].capacity += 1
-                    print(
-                        f"D{self.id}-"
-                        f"{self.zones[self.current_zone].colorized_name}"
-                        f"-{self.zones[next_step[0]].colorized_name}",
-                        end=" ",
-                    )
+                    if not fake:
+                        print(
+                            f"D{self.id}-"
+                            f"{self.zones[self.current_zone].colorized_name}"
+                            f"-{self.zones[next_step[0]].colorized_name}",
+                            end=" ",
+                        )
                     return (0)
 
                 if (
@@ -185,11 +177,12 @@ class Drone:
                     self.zones[next_step[0]].capacity += 1
                     connection.capacity += 1
                     self.current_link = connection
-                    print(
-                        f"D{self.id}-"
-                        f"{self.zones[next_step[0]].colorized_name}",
-                        end=" ",
-                    )
+                    if not fake:
+                        print(
+                            f"D{self.id}-"
+                            f"{self.zones[next_step[0]].colorized_name}",
+                            end=" ",
+                        )
                     self.current_zone = next_step[0]
                     if self.zones[next_step[0]].prefix == "end_hub":
                         self.finished = True

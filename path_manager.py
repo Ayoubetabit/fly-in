@@ -52,11 +52,8 @@ class Dijkstra:
                 continue
             if current == end.name:
                 break
-            for zone in self.graph[current]:
-                if zone.zone_a == current:
-                    detected_zone = zone.zone_b
-                if zone.zone_b == current:
-                    detected_zone = zone.zone_a
+            for conn in self.graph[current]:
+                detected_zone = conn.get_target_zone(current)
                 if detected_zone in banned_zones:
                     continue
                 new_cost = self.zones[detected_zone].get_cost() + current_cost
@@ -121,18 +118,15 @@ class PathsProvider():
             neighbors = self.graph[zone].copy()
             banned_zone = first_path[i + 1][0]
             banned_connection = [
-                con for con in neighbors if
-                con.zone_a == banned_zone or
-                con.zone_b == banned_zone
+                conn for conn in neighbors if
+                conn.zone_a == banned_zone or
+                conn.zone_b == banned_zone
             ][0]
             neighbors.remove(banned_connection)
             if len(neighbors) == 0:
                 continue
-            for con in neighbors:
-                if con.zone_a == zone:
-                    detected_zone = con.zone_b
-                if con.zone_b == zone:
-                    detected_zone = con.zone_a
+            for conn in neighbors:
+                detected_zone = conn.get_target_zone(zone)
                 banned_zones = [z[0] for z in first_path[:i + 1]]
                 if banned_zone != end.name:
                     banned_zones.append(banned_zone)
@@ -147,3 +141,21 @@ class PathsProvider():
                     paths.append([new_path, global_cost])
         paths.sort(key=lambda x: x[1])
         return (paths)
+
+    def sort_paths(self, paths) -> list:
+        paths.sort(key=lambda p: p[1])
+        if not paths or len(paths) == 1:
+            return paths
+
+        first_cost = paths[0][1]
+        end = 0
+        while end < len(paths) and paths[end][1] == first_cost:
+            end += 1
+        paths[:end] = sorted(
+            paths[:end],
+            key=lambda p: sum(
+                self.zones[z[0]].zone == "priority" for z in p[0]
+            ),
+            reverse=True
+        )
+        return paths

@@ -1,10 +1,9 @@
-*This project has been created as part of the 42 curriculum by atabit*
+*This project has been created as part of the 42 curriculum by atabit.*
 
 # Fly-in
 
 ## Description
 
-<!-- Present the project clearly: what problem it solves, and a brief overview. -->
 
 Fly-in is a drone routing simulator. It parses a text-based map describing a
 network of connected zones (hubs), then computes and simulates the fastest
@@ -14,18 +13,15 @@ capacities.
 
 - Goal: route all drones from `start_hub` to `end_hub` in the fewest possible
   simulation turns while respecting every movement/occupancy constraint.
-- Overview: `<one or two sentences on your overall approach — e.g. graph
-  built from the parsed file, pathfinding algorithm used, turn-by-turn
-  scheduler that resolves conflicts and capacities>`
+- Overview: The simulation assigns paths to drones and manages movement while respecting zone occupancy limits, connection capacities, and zone types, with the goal of delivering all drones to the end zone in as few turns as possible.
 
 ## Instructions
 
-<!-- Compilation, installation, and/or execution details. -->
 
 ### Requirements
 
 - Python 3.10+
-- `<list any dependencies here, or "No external dependencies">`
+- flake8 && mypy for linting
 
 ### Installation
 
@@ -36,10 +32,9 @@ make install
 ### Running the simulation
 
 ```bash
-make run
+make run FILE=path/to/map_file
 ```
 
-<!-- Adjust below to match how your program actually takes its arguments -->
 ```bash
 python3 main.py <path/to/map_file>
 ```
@@ -47,14 +42,13 @@ python3 main.py <path/to/map_file>
 ### Debugging
 
 ```bash
-make debug
+make debug FILE=path/to/map_file
 ```
 
 ### Linting
 
 ```bash
 make lint
-make lint-strict   # optional, stricter mypy checks
 ```
 
 ### Cleaning
@@ -65,76 +59,70 @@ make clean
 
 ## Algorithm Choices and Implementation Strategy
 
-<!-- Required section: detail your algorithm choices and implementation strategy. -->
 
-- Graph representation: `<how zones/connections are modeled as objects>`
-- Pathfinding algorithm: `<e.g. BFS/Dijkstra variant, custom cost function
-  accounting for normal/restricted/priority zone costs>`
-- Multi-drone scheduling: `<how you distribute drones across paths, handle
-  waiting, and avoid conflicts/deadlocks>`
-- Capacity handling: `<how max_drones and max_link_capacity are enforced
-  turn by turn>`
-- Complexity: `<time/space complexity of your algorithm, e.g. O(...)>`
-- Caching/recalculation: `<do you recompute paths every turn or cache them?>`
+- Graph representation: `A dictionary where each zone name is a key and its value is an adjacency list containing its connections.`
+
+
+- Pathfinding algorithm: `Dijkstra variant, custom cost function
+  accounting for normal/restricted/priority zone costs`
+
+
+- Multi-drone scheduling: `on each turn call the method move from drone that make the drone move according to the graph rules respecting zones and connections capacities, and avoid conflicts/deadlocks`
+
+
+- Capacity handling: `each drone go through zone i increast the capacity of connection between her targeted zone and current zone and also the capaity of the targeted zone itself`
+
+
+- Complexity: `The graph is represented using an adjacency list, requiring
+  O(V + E) space. Dijkstra's algorithm uses a binary min-heap and has a
+  complexity of approximately O(E log V).`
+
+
+- Caching/recalculation: `use the method get_shortest_paths from the class PathsProvider to get list of paths using dijkstra algorithm inside it, after sort the list of paths to get the shortest paths on the top`
 
 ## Visual Representation
 
-<!-- Required section: document your visual feedback and how it helps the user. -->
 
-- Type: `<colored terminal output / graphical interface / both>`
-- What it shows: `<drone positions, zone states, occupancy, movement over
-  turns>`
-- Why it helps: `<how this improves understanding of the simulation>`
+- Type: `colored terminal output`
+- What it shows: `drone positions, current zone after the move or the current connection if the targeted zone is restricted`
 
 ## Example
-
-<!-- Required section: example input and expected output. -->
 
 ### Input (`example_map.txt`)
 
 ```
-nb_drones: 5
+nb_drones: 4
 
-start_hub: hub 0 0 [color=green]
-end_hub: goal 10 10 [color=yellow]
-hub: roof1 3 4 [zone=restricted color=red]
-hub: roof2 6 2 [zone=normal color=blue]
-hub: corridorA 4 3 [zone=priority color=green max_drones=2]
-hub: tunnelB 7 4 [zone=normal color=red]
-hub: obstacleX 5 5 [zone=blocked color=gray]
-connection: hub-roof1
-connection: hub-corridorA
-connection: roof1-roof2
-connection: roof2-goal
-connection: corridorA-tunnelB [max_link_capacity=2]
-connection: tunnelB-goal
+start_hub: start 0 0 [color=green]
+hub: bottleneck 1 0 [color=orange max_drones=2]
+hub: wide_area 2 0 [color=blue max_drones=3]
+end_hub: goal 3 0 [color=red]
+
+connection: start-bottleneck [max_link_capacity=4]
+connection: bottleneck-wide_area [max_link_capacity=4]
+connection: wide_area-goal [max_link_capacity=4]
 ```
 
 ### Output
 
 ```
-D1-roof1 D2-corridorA
-D1-roof2 D2-tunnelB
-D1-goal D2-goal
+D1-bottleneck D2-bottleneck 
+D1-wide_area D2-wide_area D3-bottleneck D4-bottleneck 
+D1-goal D2-goal D3-wide_area D4-wide_area 
+D3-goal D4-goal 
+4
 ```
 
-<!-- Replace with actual output from your own implementation. -->
 
 ## Resources
 
-<!-- Classic references related to the topic. -->
 
-- `<e.g. Dijkstra's algorithm / BFS references>`
-- `<e.g. Python typing / mypy documentation>`
-- `<e.g. flake8 documentation>`
+- `Dijkstra's algorithm : https://coddy.tech/visualize/fr/graphs/dijkstras-algorithm`
+- `Graph representation : https://www.geeksforgeeks.org/dsa/graph-and-its-representations/`
 
 ### AI Usage
 
-<!-- Required: describe how AI was used, for which tasks, and on which parts of the project. -->
 
-- `<e.g. Used AI to brainstorm pathfinding approaches for the multi-drone
-  scheduling problem; result was discussed with a peer before implementing.>`
-- `<e.g. Used AI to help design the parser's error-handling flow; logic was
-  rewritten and fully understood before submission.>`
-- `<Be specific and honest about scope — this section is expected to reflect
-  the AI Instructions chapter of the subject.>`
+- `Used AI to help writing this README.md pattern and i add the spesific and required rules.`
+- `Used AI to help write the right type annotations according to mypy rules.`
+- `Used AI to get help in the parsing phase to get and use some python functions to shrink the code`
