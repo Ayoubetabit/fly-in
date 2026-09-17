@@ -79,6 +79,10 @@ class Parser:
 
         Args:
             file (TextIO): Open file handle to read lines from.
+
+        Raises:
+            ValueError: If the file contains fewer than two zones,
+                no connections, no start_hub, or no end_hub.
         """
         valid_line_count: int = 0
         for idx, line in enumerate(file, start=1):
@@ -381,6 +385,7 @@ class Parser:
         if (
             len(meta_data_text) != 2
             or meta_data_text[0].strip() != "max_link_capacity"
+            or meta_line[1:len(meta_line) - 1].strip().count(" ") > 0
         ):
             raise ValueError(
                 f"line {idx}: invalid meta data, "
@@ -482,6 +487,10 @@ class Parser:
             valid_line_count (int): Position of this line among
                 non-blank, non-comment lines.
             idx (int): Line number, used for error messages.
+
+        Raises:
+            ValueError: If the value after the prefix does not start
+                with a space.
         """
         splited: list[str] = line.split(":", 1)
         self.prefixe: str = splited[0].strip().lower()

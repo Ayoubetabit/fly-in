@@ -1,10 +1,9 @@
 PYTHON		= python3
 PIP		= $(PYTHON) -m pip
 MAIN		= main.py
-.PHONY: install run debug lint lint-strict clean fclean re
 
 run:
-	$(PYTHON) $(MAIN) ${FILE}
+	@$(PYTHON) $(MAIN) ${FILE}
 
 install:
 	$(PIP) install --upgrade pip
@@ -28,3 +27,5 @@ clean:
 fclean: clean
 
 re: fclean install
+
+.PHONY: install run debug lint lint-strict clean fclean re

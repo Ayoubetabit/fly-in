@@ -2,6 +2,7 @@ from typing import Any
 
 from zone_factory import Zone
 from connection import Connection
+from path_manager import PathsProvider
 
 
 class Drone:
@@ -86,7 +87,7 @@ class Drone:
         return None
 
     def chose_path(self, paths: list[list[Any]],
-                   path_finder) -> list[list[Any]]:
+                   path_finder: PathsProvider) -> list[list[Any]]:
         """
         Select the best path for this drone among the given options.
 
@@ -106,14 +107,19 @@ class Drone:
         """
         if len(paths) == 1:
             self.chosen_path = paths[0]
-            paths[0][1] = paths[0][1] + 1
             return paths
+        first_path = paths[0]
         paths = path_finder.sort_paths(paths)
+        if paths[0] is first_path and self.id != 1:
+            count = 1
+            while count < len(paths) and paths[count][1] == paths[0][1]:
+                count += 1
+            paths[:count] = reversed(paths[:count])
         self.chosen_path = paths[0]
         paths[0][1] = paths[0][1] + 1
         return paths
 
-    def move(self, fake: bool) -> int:
+    def move(self, fake: bool) -> None:
         """
         Advance the drone by one simulation turn.
 
@@ -122,14 +128,14 @@ class Drone:
         zone (if capacity allows), or staying in place. Prints the
         drone's movement for this turn when it actually moves.
 
-        Returns:
-            int: 1 if the drone moved (or completed a transit) this
-            turn, 0 if it stayed in place.
+        Args:
+            fake (bool): If True, update state but do not print the
+                movement. Used by the pre-simulation.
         """
         if self.restricted_link:
             detected_zone = \
                 self.restricted_link.get_target_zone(self.current_zone)
-            self.restricted_link.capacity -= 1
+            self.current_link = self.restricted_link
             self.restricted_link = None
             self.current_zone = detected_zone
             if self.zones[detected_zone].prefix == "end_hub":
@@ -139,7 +145,6 @@ class Drone:
                     f"D{self.id}-{self.zones[detected_zone].colorized_name}",
                     end=" ",
                 )
-            return (1)
 
         else:
             next_element = self.get_next_zone()
@@ -154,7 +159,7 @@ class Drone:
                     < self.zones[next_step[0]].max_drones
                 ):
                     if connection.capacity >= connection.max_capacity:
-                        return (0)
+                        return
                     connection.capacity += 1
                     self.restricted_link = connection
                     self.zones[self.current_zone].capacity -= 1
@@ -166,9 +171,7 @@ class Drone:
                             f"-{self.zones[next_step[0]].colorized_name}",
                             end=" ",
                         )
-                    return (0)
-
-                if (
+                elif (
                     self.zones[next_step[0]].capacity
                     < self.zones[next_step[0]].max_drones
                     and connection.capacity < connection.max_capacity
@@ -186,5 +189,3 @@ class Drone:
                     self.current_zone = next_step[0]
                     if self.zones[next_step[0]].prefix == "end_hub":
                         self.finished = True
-                    return (1)
-        return (0)

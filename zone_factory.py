@@ -115,6 +115,16 @@ class Zone:
         """
         return bool(self.zone == "blocked")
 
+    def is_priority(self) -> bool:
+        """
+        Check whether this zone is priority.
+
+        Returns:
+            bool: True if the zone type is "priority", False
+            otherwise.
+        """
+        return bool(self.zone == "priority")
+
     def get_cost(self) -> float:
         """
         Get the movement cost, in turns, of entering this zone.
@@ -139,19 +149,34 @@ class Zone:
 
 
 class Start_hub(Zone):
-    """Zone acting as the drones' starting point."""
+    """
+    Zone acting as the drones' starting point.
+
+    A start hub has unlimited drone capacity and a movement cost of
+    zero when used as the origin of a path.
+    """
 
     type: str = "start"
 
 
 class End_hub(Zone):
-    """Zone acting as the drones' destination."""
+    """
+    Zone acting as the drones' destination.
+
+    An end hub has unlimited drone capacity. A drone that enters it
+    is marked as finished.
+    """
 
     type: str = "end"
 
 
 class Hub(Zone):
-    """A regular, non-start/end zone."""
+    """
+    A regular, non-start/end zone.
+
+    A hub can be blocked, restricted, priority, or normal, and its
+    max_drones defaults to 1 when not specified in the config.
+    """
 
     type: str = "normal"
 

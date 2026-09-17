@@ -109,7 +109,7 @@ connection: wide_area-goal [max_link_capacity=4]
 D1-bottleneck D2-bottleneck 
 D1-wide_area D2-wide_area D3-bottleneck D4-bottleneck 
 D1-goal D2-goal D3-wide_area D4-wide_area 
-D3-goal D4-goal 
+D3-goal D4-goal
 4
 ```
 
