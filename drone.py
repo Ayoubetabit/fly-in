@@ -23,7 +23,7 @@ class Drone:
         current_zone (str): Current zone occupied by the drone.
         current_link (Connection | None): The normal-cost connection
             the drone is currently occupying, if any.
-        restricted_link (Connection | None): The restricted (2-turn)
+        on_road (bool): On the way to the restricted zone (2-turn)
             connection the drone is currently in transit on, if any.
         finished (bool): Indicates whether the drone reached the goal.
     """
@@ -48,13 +48,13 @@ class Drone:
         self.graph = graph
         self.id = drone_id
         self.chosen_path: list[Any] = []
-        self.current_zone = [
+        self.current_zone: str = [
             zone.name for zone in zones.values()
             if zone.prefix == "start_hub"
         ][0]
         self.current_link: Connection | None = None
-        self.restricted_link: Connection | None = None
-        self.finished = False
+        self.on_road: bool = False
+        self.finished: bool = False
 
     def get_next_zone(self) -> tuple[tuple[str, float], Connection] | None:
         """
@@ -70,15 +70,16 @@ class Drone:
             leading to it, or None if there is no next step or no
             matching connection is found.
         """
-        next_zone: Any = ""
+        next_zone: tuple[str, float] | None = None
         for i, node in enumerate(self.chosen_path[0]):
-            zone = node[0]
+            zone: str = node[0]
             if i == len(self.chosen_path[0]) - 1:
                 break
             if zone == self.current_zone:
                 next_zone = self.chosen_path[0][i + 1]
         if not next_zone:
             return None
+        c: Connection
         for c in self.graph[self.current_zone]:
             if c.zone_a == self.current_zone or c.zone_b == self.current_zone:
                 if c.zone_b == next_zone[0] or c.zone_a == next_zone[0]:
@@ -108,10 +109,10 @@ class Drone:
         if len(paths) == 1:
             self.chosen_path = paths[0]
             return paths
-        first_path = paths[0]
+        first_path: list[Any] = paths[0]
         paths = path_finder.sort_paths(paths)
         if paths[0] is first_path and self.id != 1:
-            count = 1
+            count: int = 1
             while count < len(paths) and paths[count][1] == paths[0][1]:
                 count += 1
             paths[:count] = reversed(paths[:count])
@@ -132,26 +133,27 @@ class Drone:
             fake (bool): If True, update state but do not print the
                 movement. Used by the pre-simulation.
         """
-        if self.restricted_link:
-            detected_zone = \
-                self.restricted_link.get_target_zone(self.current_zone)
-            self.current_link = self.restricted_link
-            self.restricted_link = None
-            self.current_zone = detected_zone
-            if self.zones[detected_zone].prefix == "end_hub":
-                self.finished = True
-            if not fake:
-                print(
-                    f"D{self.id}-{self.zones[detected_zone].colorized_name}",
-                    end=" ",
-                )
+        if self.on_road:
+            if self.current_link:
+                detected_zone: str = \
+                    self.current_link.get_target_zone(self.current_zone)
+                self.on_road = False
+                self.current_zone = detected_zone
+                if self.zones[detected_zone].prefix == "end_hub":
+                    self.finished = True
+                if not fake:
+                    print(
+                        f"D{self.id}-"
+                        f"{self.zones[detected_zone].colorized_name}",
+                        end=" ",
+                    )
 
         else:
-            next_element = self.get_next_zone()
-            if self.current_link:
-                self.current_link.capacity -= 1
-                self.current_link = None
+            next_element: tuple[tuple[str, float], Connection] | None = \
+                self.get_next_zone()
             if next_element:
+                next_step: tuple[str, float]
+                connection: Connection
                 next_step, connection = next_element
                 if (
                     self.zones[next_step[0]].zone == "restricted"
@@ -161,7 +163,8 @@ class Drone:
                     if connection.capacity >= connection.max_capacity:
                         return
                     connection.capacity += 1
-                    self.restricted_link = connection
+                    self.current_link = connection
+                    self.on_road = True
                     self.zones[self.current_zone].capacity -= 1
                     self.zones[next_step[0]].capacity += 1
                     if not fake:

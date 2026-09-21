@@ -34,6 +34,10 @@ class Main:
 
         except ValueError as e:
             print(e)
+        except KeyboardInterrupt:
+            print("User interrupted the simulation")
+        except Exception as e:
+            print(f"Error: {e.__class__.__name__}: {e}")
 
 
 if __name__ == "__main__":

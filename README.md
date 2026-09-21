@@ -36,7 +36,7 @@ make run FILE=path/to/map_file
 ```
 
 ```bash
-python3 main.py <path/to/map_file>
+python3 main.py path/to/map_file
 ```
 
 ### Debugging
@@ -86,6 +86,20 @@ make clean
 - Type: `colored terminal output`
 - What it shows: `drone positions, current zone after the move or the current connection if the targeted zone is restricted`
 
+### How it enhances user experience
+
+- **Zone-type color coding**: each zone is displayed using the color defined
+  in the map file (or a default), so `normal`, `restricted`, `priority`, and
+  `blocked` zones are visually distinguishable at a glance instead of having
+  to cross-reference the map file.
+- **Per-turn readability**: each simulation turn is printed on its own line,
+  with only the drones that actually moved shown (`D<ID>-<zone>` or
+  `D<ID>-<connection>`), making it easy to follow the fleet's progress
+  turn by turn without scanning idle drones.
+- **In-transit tracking**: drones traveling toward a `restricted` zone are
+  shown attached to the connection name rather than a zone, so it's clear
+  at a glance which drones are still mid-flight versus which have landed.
+
 ## Example
 
 ### Input (`example_map.txt`)
@@ -110,7 +124,6 @@ D1-bottleneck D2-bottleneck
 D1-wide_area D2-wide_area D3-bottleneck D4-bottleneck 
 D1-goal D2-goal D3-wide_area D4-wide_area 
 D3-goal D4-goal
-4
 ```
 
 

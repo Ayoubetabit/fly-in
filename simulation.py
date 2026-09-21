@@ -50,7 +50,7 @@ class Simulation:
         self.map: Map = Map()
         self.graph: dict[str, list[Connection]] = \
             self._get_map(self.zones, self.connections)
-        self.nb_drones = self.data["nb_drones"]
+        self.nb_drones: int = self.data["nb_drones"]
         self.path_finder: PathsProvider = PathsProvider(
             self.graph, self.zones, self.connections
         )
@@ -117,6 +117,13 @@ class Simulation:
         """
         return self.map._build_graph(zones, connection)
 
+    def _reset_connections(self, drones: list[Drone]) -> None:
+        for drone in drones:
+            if drone.current_link:
+                if not drone.on_road:
+                    drone.current_link.capacity -= 1
+                    drone.current_link = None
+
     def pre_simulation(self, paths: list[list[Any]]) -> list[list[Any]]:
         """
         Choose the smallest useful subset of candidate paths.
@@ -164,8 +171,8 @@ class Simulation:
                 nd.chosen_path = []
                 nd.current_zone = start_name
                 nd.current_link = None
-                nd.restricted_link = None
                 nd.finished = False
+                nd.on_road = False
                 drones.append(nd)
 
             for d in drones:
@@ -175,6 +182,7 @@ class Simulation:
             while not all(d.finished for d in drones):
                 for d in drones:
                     d.move(fake=True)
+                self._reset_connections(drones)
                 if all(d.finished for d in drones):
                     break
                 turnes += 1
@@ -230,13 +238,14 @@ class Simulation:
         )
         paths = self.pre_simulation(paths)
         if len(paths) == 0:
-            raise ValueError("Unavailable paths in this map")
+            raise ValueError("Unavailable path in this map")
         for d in self.drones:
             paths = d.chose_path(paths, self.path_finder)
         turnes: int = 1
         while not all(drone.finished for drone in self.drones):
             for drone in self.drones:
                 drone.move(False)
+            self._reset_connections(self.drones)
             print()
             if all(drone.finished for drone in self.drones):
                 break

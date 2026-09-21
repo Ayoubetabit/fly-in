@@ -39,8 +39,8 @@ class Map:
             graph[zone.name] = []
 
         for connection in connections:
-            zone1 = connection.zone_a
-            zone2 = connection.zone_b
+            zone1: str = connection.zone_a
+            zone2: str = connection.zone_b
 
             graph[zone1].append(connection)
             graph[zone2].append(connection)

@@ -68,13 +68,15 @@ class Dijkstra:
         previous: dict[str, str | None] = {
             zone: None for zone in self.zones.keys()
         }
-        heap: list[tuple[float, str]] = []
+        heap: list[tuple[float, int, str]] = []
         if start.prefix == "start_hub":
             distances[start.name] = 0
             heappush(heap, (0, int(start.is_priority()), start.name))
         else:
             distances[start.name] = start.get_cost()
-            heappush(heap, (start.get_cost(), int(start.is_priority()), start.name))
+            heappush(heap, (start.get_cost(),
+                            int(start.is_priority()),
+                            start.name))
         if start.name in banned_zones:
             return None
         while (heap):
@@ -96,10 +98,10 @@ class Dijkstra:
                 ):
                     distances[detected_zone] = new_cost
                     previous[detected_zone] = current
-                    heappush(heap, (new_cost,
-                                    int(self.zones[detected_zone].is_priority()),
-                                    detected_zone)
-                                )
+                    heappush(heap, (new_cost, int(
+                                        self.zones[detected_zone].is_priority()
+                                        ),
+                                    detected_zone))
         path: list[tuple[str, float]] = []
         cursor: str | None = end.name
 
